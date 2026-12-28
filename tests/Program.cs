@@ -441,7 +441,7 @@ RunTest("Round-trip, clamping, sanitization, and culture independence", () =>
         // Missing file falls back to defaults.
         IrisSettings def = IrisSettings.LoadFrom(ini);
         Check(def.Width == IrisSettings.DefaultWidth && def.Height == IrisSettings.DefaultHeight, "Default geometry");
-        Check(def.IsDark && def.AccentIndex == 1 && def.ActiveTab == 0 && def.RefreshIntervalIndex == 2, "Default theme/accent/tab/interval");
+        Check(def.IsDark && def.AccentIndex == 0 && def.ActiveTab == 0 && def.RefreshIntervalIndex == 2, "Default theme/accent/tab/interval");
 
         // Out-of-range values are clamped and pinned entries sanitized.
         var dirty = new IrisSettings

@@ -23,7 +23,7 @@ public sealed class IrisSettings
     public int? X { get; set; }
     public int? Y { get; set; }
     public bool Maximized { get; set; }
-    public int AccentIndex { get; set; } = 1; // Blue
+    public int AccentIndex { get; set; } // 0 = Rose
     public bool IsDark { get; set; } = true;
     public int ActiveTab { get; set; }
     public int SortColumn { get; set; } = 2; // CPU
