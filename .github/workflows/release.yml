@@ -1,0 +1,115 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build and upload (e.g. v0.1.0)'
+        required: true
+        default: 'v0.1.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+            asset: Iris-win-x64.exe
+          - os: windows-11-arm
+            rid: win-arm64
+            asset: Iris-win-arm64.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Run regression checks
+        run: dotnet run --project tests\Iris.Checks.csproj -c Release
+
+      - name: Publish NativeAOT (${{ matrix.rid }})
+        run: dotnet publish src\Iris.csproj -c Release -r ${{ matrix.rid }}
+
+      - name: Stage release binary
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
+          $src = "src\bin\Release\net11.0\${{ matrix.rid }}\publish\Iris.exe"
+          $dst = "artifacts\${{ matrix.asset }}"
+          Copy-Item $src $dst -Force
+          $hash = (Get-FileHash $dst -Algorithm SHA256).Hash
+          $size = (Get-Item $dst).Length
+          "$hash  $size  ${{ matrix.asset }}" | Out-File -FilePath "artifacts\${{ matrix.asset }}.sha256" -Encoding ascii -NoNewline
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.rid }}
+          path: artifacts/*
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          X64_INFO=$(cat dist/Iris-win-x64.exe.sha256)
+          ARM64_INFO=$(cat dist/Iris-win-arm64.exe.sha256)
+          X64_HASH=$(echo "$X64_INFO" | awk '{print $1}')
+          X64_SIZE=$(python3 -c 'import sys; print(f"{int(sys.argv[1]):,}")' "$(echo "$X64_INFO" | awk '{print $2}')")
+          ARM64_HASH=$(echo "$ARM64_INFO" | awk '{print $1}')
+          ARM64_SIZE=$(python3 -c 'import sys; print(f"{int(sys.argv[1]):,}")' "$(echo "$ARM64_INFO" | awk '{print $2}')")
+          TITLE="Iris ${TAG#v}"
+
+          cat > notes.md <<EOF
+          **Iris** — a fast, portable, GPU-accelerated system monitor and disk analyzer built with C#, .NET 11, and CushtyUI.
+
+          ### Highlights
+          - **Single ~8 MB native executable** (\`win-x64\` and \`win-arm64\`, NativeAOT) — no installer, no .NET runtime, no browser/WebView
+          - **<100 ms startup** (~71 ms measured on desktop with ~400 running processes)
+          - **Portable** — settings live in \`iris.ini\` right next to the executable (no registry or \`%APPDATA%\` writes)
+          - **Processes** (\`Ctrl+1\`) — single-syscall \`NtQuerySystemInformation\` telemetry, single-pass \`EnumWindows\` + \`IsHungAppWindow\`, live CPU/RAM/GPU/Disk I/O cards, inline sparklines, tree view, pinning, detail drawer, CSV export
+          - **Lock Finder** (\`Ctrl+L\`) — find processes locking a file or folder via Windows Restart Manager
+          - **Network** (\`Ctrl+2\`) — live Rx/Tx graphs, TCP/UDP (IPv4 & IPv6), per-process summary, optional reverse DNS, CSV export
+          - **Storage** (\`Ctrl+3\`) — drive usage cards, parallel directory scanner with cached interactive treemap, nine-phase disk benchmark
+          - **Startup** (\`Ctrl+4\`) — Windows Run keys & Startup folder entries with Enable/Disable toggles
+          - **Rose default accent**, dark/light themes, 4 accent colors, command palette (\`Ctrl+K\`), shortcut sheet (\`F1\`), crisp 24×24 stroked sidebar icons
+
+          ### Checksums
+          | File | Architecture | Size | SHA-256 |
+          | --- | --- | ---: | --- |
+          | \`Iris-win-x64.exe\` | x64 | ${X64_SIZE} bytes (~8 MB) | \`${X64_HASH}\` |
+          | \`Iris-win-arm64.exe\` | ARM64 | ${ARM64_SIZE} bytes (~8 MB) | \`${ARM64_HASH}\` |
+
+          ### Quick start
+          Download the build for your architecture, place it anywhere, and run it. No setup required.
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/Iris-win-x64.exe dist/Iris-win-arm64.exe --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes-file notes.md
+          else
+            gh release create "$TAG" dist/Iris-win-x64.exe dist/Iris-win-arm64.exe \
+              --title "$TITLE" \
+              --notes-file notes.md
+          fi
