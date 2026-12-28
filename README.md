@@ -48,7 +48,7 @@ gpu>5 status:running
 
 ## Download
 
-Don't want to build from source? Grab the latest standalone Windows x64 binary from **[Releases](https://github.com/bluerockface/iris/releases/latest)** — just download `Iris.exe` (~8.1 MiB), put it anywhere, and run it.
+Grab the latest standalone Windows x64 binary from **[Releases](https://github.com/bluerockface/iris/releases/latest)** — download `Iris.exe` (~8.1 MiB), put it anywhere, and run it.
 
 Settings are saved portably in `iris.ini` beside the executable — no installer, no .NET runtime, no registry keys, and no `%APPDATA%` folder.
 
