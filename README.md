@@ -6,7 +6,8 @@
 
 <p align="center">
   A fast, GPU-accelerated system monitor and disk analyzer built with C#, .NET 11, and <a href="https://www.nuget.org/packages/CushtyUI">CushtyUI</a>.<br />
-  <strong>One ~8.1 MiB native executable.</strong> Truly portable — no installer, no browser, no Node.js, no WebView, no registry or <code>%APPDATA%</code> writes.
+  <strong>One ~8.1 MiB native executable. &lt;100 ms startup.</strong><br />
+  Truly portable — no installer, no browser, no Node.js, no WebView, no registry or <code>%APPDATA%</code> writes.
 </p>
 
 <p align="center">
@@ -16,7 +17,7 @@
 ## Highlights
 
 - **One tiny portable binary** — NativeAOT compiles Iris to a single self-contained `~8.1 MiB` (`8.5 MB`) Windows executable (`win-x64`, zero extra DLLs or runtime required). Settings live in `iris.ini` right next to `Iris.exe` — delete the folder and nothing is left behind.
-- **Fast & lightweight** — single-syscall `NtQuerySystemInformation` process sampling, single-pass `EnumWindows` + `IsHungAppWindow`, and deferred PDH GPU counters.
+- **Fast & lightweight** — **<100 ms startup** (~71 ms measured on desktop with ~400 running processes), single-syscall `NtQuerySystemInformation` process sampling, single-pass `EnumWindows` + `IsHungAppWindow`, and deferred PDH GPU counters.
 - **Processes** (`Ctrl+1`) — live CPU, GPU, RAM, and Disk I/O cards, inline sparklines, tree view (`Ctrl+T`), pinning (`Ctrl+P`), file Lock Finder (`Ctrl+L`), detail drawer, and CSV export.
 - **Network** (`Ctrl+2`) — live Rx/Tx graphs, TCP/UDP (IPv4 & IPv6) connections, per-process summary (`Ctrl+M`), optional reverse DNS (`Ctrl+D`), and CSV export.
 - **Storage** (`Ctrl+3`) — drive usage cards, parallel directory scanner with interactive treemap, and a nine-phase disk benchmark (`Ctrl+B`).
