@@ -6,7 +6,7 @@
 
 <p align="center">
   A fast, GPU-accelerated system monitor and disk analyzer built with C#, .NET 11, and <a href="https://www.nuget.org/packages/CushtyUI">CushtyUI</a>.<br />
-  <strong>One ~8.1 MiB native executable. &lt;100 ms startup.</strong><br />
+  <strong>One ~8 MB native executable. &lt;100 ms startup.</strong><br />
   Truly portable — no installer, no browser, no Node.js, no WebView, no registry or <code>%APPDATA%</code> writes.
 </p>
 
@@ -16,7 +16,7 @@
 
 ## Highlights
 
-- **One tiny portable binary** — NativeAOT compiles Iris to a single self-contained `~8.1 MiB` (`8.5 MB`) Windows executable (`win-x64`, zero extra DLLs or runtime required). Settings live in `iris.ini` right next to `Iris.exe` — delete the folder and nothing is left behind.
+- **One tiny portable binary** — NativeAOT compiles Iris to a single self-contained `~8 MB` Windows executable (`win-x64`, zero extra DLLs or runtime required). Settings live in `iris.ini` right next to `Iris.exe` — delete the folder and nothing is left behind.
 - **Fast & lightweight** — **<100 ms startup** (~71 ms measured on desktop with ~400 running processes), single-syscall `NtQuerySystemInformation` process sampling, single-pass `EnumWindows` + `IsHungAppWindow`, and deferred PDH GPU counters.
 - **Processes** (`Ctrl+1`) — live CPU, GPU, RAM, and Disk I/O cards, inline sparklines, tree view (`Ctrl+T`), pinning (`Ctrl+P`), file Lock Finder (`Ctrl+L`), detail drawer, and CSV export.
 - **Network** (`Ctrl+2`) — live Rx/Tx graphs, TCP/UDP (IPv4 & IPv6) connections, per-process summary (`Ctrl+M`), optional reverse DNS (`Ctrl+D`), and CSV export.
@@ -48,7 +48,7 @@ gpu>5 status:running
 
 ## Download
 
-Grab the latest standalone Windows x64 binary from **[Releases](https://github.com/bluerockface/iris/releases/latest)** — download `Iris.exe` (~8.1 MiB), put it anywhere, and run it.
+Grab the latest standalone Windows x64 binary from **[Releases](https://github.com/bluerockface/iris/releases/latest)** — download `Iris.exe` (~8 MB), put it anywhere, and run it.
 
 Settings are saved portably in `iris.ini` beside the executable — no installer, no .NET runtime, no registry keys, and no `%APPDATA%` folder.
 
@@ -67,7 +67,7 @@ dotnet publish src\Iris.csproj -c Release -r win-x64
 dotnet publish src\Iris.csproj -c Release -r win-arm64
 ```
 
-Output: `src\bin\Release\net11.0\<rid>\publish\Iris.exe` (~8.1 MiB / 8.5 MB standalone binary on `win-x64`, plus an optional `.pdb` for debugging).
+Output: `src\bin\Release\net11.0\<rid>\publish\Iris.exe` (~8 MB standalone binary on `win-x64`, plus an optional `.pdb` for debugging).
 
 ## Tests
 
