@@ -18,17 +18,18 @@
 
 - **One tiny portable binary** — NativeAOT compiles Iris to a single self-contained `~8 MB` Windows executable (`win-x64`, zero extra DLLs or runtime required). Settings live in `iris.ini` right next to `Iris.exe` — delete the folder and nothing is left behind.
 - **Fast & lightweight** — **<100 ms startup** (~71 ms measured on desktop with ~400 running processes), single-syscall `NtQuerySystemInformation` process sampling, single-pass `EnumWindows` + `IsHungAppWindow`, and deferred PDH GPU counters.
-- **Processes** (`Ctrl+1`) — live CPU, GPU, RAM, and Disk I/O cards, inline sparklines, tree view (`Ctrl+T`), pinning (`Ctrl+P`), file Lock Finder (`Ctrl+L`), detail drawer, and CSV export.
+- **Processes** (`Ctrl+1`) — live CPU, GPU, RAM, and Disk I/O cards, inline sparklines, tree view (`Ctrl+T`), pinning (`Ctrl+P`), detail drawer, and CSV export.
+- **Lock Finder** (`Ctrl+L`) — find out which process is locking a file or folder (via Windows Restart Manager), see the exact locked files per process, and jump to or end them immediately.
 - **Network** (`Ctrl+2`) — live Rx/Tx graphs, TCP/UDP (IPv4 & IPv6) connections, per-process summary (`Ctrl+M`), optional reverse DNS (`Ctrl+D`), and CSV export.
 - **Storage** (`Ctrl+3`) — drive usage cards, parallel directory scanner with interactive treemap, and a nine-phase disk benchmark (`Ctrl+B`).
-- **Startup** (`Ctrl+4`) — Windows Run keys & Startup folder entries with Enable/Disable toggles (read-only macOS LaunchAgents support).
+- **Startup** (`Ctrl+4`) — Windows Run keys & Startup folder entries with Enable/Disable toggles.
 - **Themes & keyboard-first** — dark/light mode, 4 accent colors, command palette (`Ctrl+K`), search (`Ctrl+F`), and shortcut sheet (`F1`).
 
 ## More views
 
 <table>
   <tr>
-    <td width="50%"><strong>Network Inspector</strong><br /><img src="docs/screenshots/network.png" alt="Iris Network view" /></td>
+    <td width="50%"><strong>Network Inspector</strong><br /><img src="docs/screenshots/network.jpg" alt="Iris Network view" /></td>
     <td width="50%"><strong>Storage Analyzer</strong><br /><img src="docs/screenshots/storage.png" alt="Iris Storage treemap view" /></td>
   </tr>
   <tr>
