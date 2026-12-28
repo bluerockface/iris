@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="g" x1="0.15" y1="0.05" x2="0.88" y2="0.95">
+      <stop offset="0%" stop-color="#f57ea0"/>
+      <stop offset="100%" stop-color="#b01c3c"/>
+    </linearGradient>
+    <radialGradient id="bg" cx="38%" cy="33%" r="72%">
+      <stop offset="0%" stop-color="#181818"/>
+      <stop offset="100%" stop-color="#030303"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#f06080" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#c03058" stop-opacity="0.07"/>
+      <stop offset="100%" stop-color="#c03058" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Background: rounded square -->
+  <rect width="1024" height="1024" rx="212" ry="212" fill="url(#bg)"/>
+
+  <!-- 6 iris / aperture blade segments
+       Center (512,512), r_inner=200, r_outer=392, segments every 60° with 10° gap.
+       Each path: outer arc (CW) → inner arc (CCW) -->
+  <g fill="url(#g)">
+    <!-- blade 1: 5°→55° -->
+    <path d="M 903 546 A 392 392 0 0 1 737 833 L 627 676 A 200 200 0 0 0 711 529 Z"/>
+    <!-- blade 2: 65°→115° -->
+    <path d="M 678 867 A 392 392 0 0 1 346 867 L 428 693 A 200 200 0 0 0 597 693 Z"/>
+    <!-- blade 3: 125°→175° -->
+    <path d="M 287 833 A 392 392 0 0 1 122 546 L 313 529 A 200 200 0 0 0 397 676 Z"/>
+    <!-- blade 4: 185°→235° -->
+    <path d="M 122 478 A 392 392 0 0 1 287 191 L 397 348 A 200 200 0 0 0 313 495 Z"/>
+    <!-- blade 5: 245°→295° -->
+    <path d="M 346 157 A 392 392 0 0 1 678 157 L 597 331 A 200 200 0 0 0 428 331 Z"/>
+    <!-- blade 6: 305°→355° -->
+    <path d="M 737 191 A 392 392 0 0 1 903 478 L 711 495 A 200 200 0 0 0 627 348 Z"/>
+  </g>
+
+  <!-- Aperture glow through the opening -->
+  <circle cx="512" cy="512" r="390" fill="url(#glow)"/>
+
+  <!-- Outer accent ring -->
+  <circle cx="512" cy="512" r="432" fill="none" stroke="url(#g)" stroke-width="10" opacity="0.4"/>
+
+  <!-- Inner accent ring (iris boundary) -->
+  <circle cx="512" cy="512" r="206" fill="none" stroke="url(#g)" stroke-width="11"/>
+
+  <!-- Pupil: dark center -->
+  <circle cx="512" cy="512" r="110" fill="#020202"/>
+
+  <!-- Pupil catchlight -->
+  <circle cx="473" cy="469" r="19" fill="rgba(255,255,255,0.11)"/>
+</svg>
