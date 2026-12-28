@@ -46,6 +46,12 @@ pid:1234
 gpu>5 status:running
 ```
 
+## Download
+
+Don't want to build from source? Grab the latest standalone Windows x64 binary from **[Releases](https://github.com/bluerockface/iris/releases/latest)** — just download `Iris.exe` (~8.1 MiB), put it anywhere, and run it.
+
+Settings are saved portably in `iris.ini` beside the executable — no installer, no .NET runtime, no registry keys, and no `%APPDATA%` folder.
+
 ## Build & run
 
 Requires a .NET SDK supporting `net11.0`.
@@ -62,8 +68,6 @@ dotnet publish src\Iris.csproj -c Release -r win-arm64
 ```
 
 Output: `src\bin\Release\net11.0\<rid>\publish\Iris.exe` (~8.1 MiB / 8.5 MB standalone binary on `win-x64`, plus an optional `.pdb` for debugging).
-
-Drop `Iris.exe` anywhere and run it. Settings are saved portably in `iris.ini` beside the executable — no installer, no registry keys, and no `%APPDATA%` folder.
 
 ## Tests
 
