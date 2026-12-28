@@ -15,7 +15,7 @@ Iris is a .NET 11 desktop app. CushtyUI renders the interface directly from C#. 
 | `LockFinderService.cs` | Windows Restart Manager file-lock lookup |
 | `IrisApp.Network.cs`, `NetworkService.cs` | Connection and process views, interface rates, Windows IP Helper tables, and reverse DNS |
 | `IrisApp.Storage.cs`, `StorageService.cs` | Drive discovery, directory scanning, treemap layout, and disk benchmarks |
-| `IrisApp.Startup.cs`, `StartupService.cs` | Windows startup entries and toggles, plus read-only macOS LaunchAgents |
+| `IrisApp.Startup.cs`, `StartupService.cs` | Windows startup entries and toggles |
 | `IrisTheme.cs`, `IrisSettings.cs` | Theme palettes and INI persistence |
 
 The four view files extend the same partial `IrisApp` class. Keep UI state and command handlers there. Put sampling, filesystem work, and platform calls in the relevant service. Check the package version in `src/Iris.csproj` before consulting the restored CushtyUI package's README and `docs/cushtyui.md`.

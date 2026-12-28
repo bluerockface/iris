@@ -28,7 +28,6 @@ public sealed record IrisColors(
 
 public static class IrisTheme
 {
-    public static readonly int[] AccentHues = [344, 210, 152, 272];
     public static readonly string[] AccentNames = ["Rose", "Blue", "Emerald", "Violet"];
 
     public static readonly ColorF[] AccentSwatches =
@@ -84,6 +83,4 @@ public static class IrisTheme
             AppColors = IrisColors.Light,
         }).WithAccent(accent);
     }
-
-    public static Theme Follow(int accentIndex) => Theme.Follow(CreateLight(accentIndex), CreateDark(accentIndex));
 }

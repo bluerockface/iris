@@ -37,50 +37,12 @@ public sealed class StartupService
             CollectFolder(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "user", "Startup Folder", Registry.CurrentUser);
             CollectFolder(Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup), "system", "Common Startup", Registry.LocalMachine);
         }
-        else if (OperatingSystem.IsMacOS())
-        {
-            CollectMacLaunchAgents(
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "LaunchAgents"),
-                "user",
-                "LaunchAgents");
-            CollectMacLaunchAgents("/Library/LaunchAgents", "system", "System LaunchAgents");
-        }
 
         Items.Sort(static (a, b) =>
         {
             int cmp = b.Enabled.CompareTo(a.Enabled);
             return cmp != 0 ? cmp : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
         });
-    }
-
-    private void CollectMacLaunchAgents(string folder, string scope, string location)
-    {
-        if (!Directory.Exists(folder))
-        {
-            return;
-        }
-
-        try
-        {
-            foreach (string file in Directory.EnumerateFiles(folder, "*.plist"))
-            {
-                Items.Add(new StartupItemRow
-                {
-                    Id = $"launchagent|{scope}|{Path.GetFileName(file)}",
-                    Name = Path.GetFileNameWithoutExtension(file),
-                    Command = file,
-                    Location = location,
-                    Scope = scope,
-                    SourceKind = "launchagent",
-                    Enabled = true,
-                    ReadOnly = true,
-                });
-            }
-        }
-        catch
-        {
-            // Ignore unreadable LaunchAgents directory.
-        }
     }
 
     public static bool TrySetEnabled(StartupItemRow item, bool enabled, out string? error)
