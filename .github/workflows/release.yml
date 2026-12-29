@@ -93,6 +93,7 @@ jobs:
           - **Network** (\`Ctrl+2\`) — live Rx/Tx graphs, TCP/UDP (IPv4 & IPv6), per-process summary, optional reverse DNS, CSV export
           - **Storage** (\`Ctrl+3\`) — drive usage cards, parallel directory scanner with cached interactive treemap, nine-phase disk benchmark
           - **Startup** (\`Ctrl+4\`) — Windows Run keys & Startup folder entries with Enable/Disable toggles
+          - **Hardware** (\`Ctrl+5\`) — CPU-Z-style system specs: CPUID/ARM64 info, P/E-core topology, caches, ISA flags, SMBIOS motherboard/BIOS/DIMM details, DXGI graphics adapters, plain-text copy export (serial numbers and SMBIOS UUIDs omitted for privacy)
           - **Rose default accent**, dark/light themes, 4 accent colors, command palette (\`Ctrl+K\`), shortcut sheet (\`F1\`), crisp 24×24 stroked sidebar icons
 
           ### Checksums
