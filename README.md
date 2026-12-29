@@ -11,7 +11,11 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/processes.png" alt="Iris Processes view (dark theme)" width="100%" />
+  <img src="docs/screenshots/demo.gif" alt="Iris demo (Processes, Tree View, Command Palette, Hardware Thermals, Light/Dark Theme)" width="100%" />
+</p>
+
+<p align="center">
+  <sub>Recorded natively at 60 fps with CushtyUI — <a href="docs/screenshots/demo.mp4">download the full 1280×760 MP4 (1.8 MB)</a>.</sub>
 </p>
 
 ## Highlights
@@ -23,7 +27,7 @@
 - **Network** (`Ctrl+2`) — live Rx/Tx graphs, TCP/UDP (IPv4 & IPv6) connections, per-process summary (`Ctrl+M`), optional reverse DNS (`Ctrl+D`), and CSV export.
 - **Storage** (`Ctrl+3`) — drive usage cards, parallel directory scanner with interactive treemap, and a nine-phase disk benchmark (`Ctrl+B`).
 - **Startup** (`Ctrl+4`) — Windows Run keys & Startup folder entries with Enable/Disable toggles.
-- **Hardware** (`Ctrl+5`) — CPU-Z-style system specs: CPUID/ARM64 info, P/E-core topology, caches, ISA flags, SMBIOS motherboard/BIOS/DIMM details, and DXGI graphics adapters with plain-text copy export. Serial numbers and SMBIOS UUIDs are omitted for privacy.
+- **Hardware** (`Ctrl+5`) — live temperature graphs (non-admin NVIDIA NVML, AMD ADL2, Intel IGCL, and Windows ACPI thermal zones with power, fan, and load readouts), plus CPUID/ARM64 info, P/E-core topology, log-scaled cache hierarchy bars, ISA flags, SMBIOS motherboard/BIOS details, visual memory breakdown and DIMM table, and vendor-accented DXGI graphics cards with plain-text copy export. Serial numbers and SMBIOS UUIDs are omitted for privacy.
 - **Themes & keyboard-first** — dark/light mode, 4 accent colors, command palette (`Ctrl+K`), search (`Ctrl+F`), and shortcut sheet (`F1`).
 
 ## More views

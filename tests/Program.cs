@@ -964,6 +964,79 @@ if (OperatingSystem.IsWindows())
     });
 }
 
+// ---------------------------------------------------------------------------
+// 10. ThermalService helpers & live smoke test
+// ---------------------------------------------------------------------------
+Section("ThermalService");
+RunTest("Temperature normalization & bounds", () =>
+{
+    Check(ThermalService.IsValidTempC(55), "55C is valid");
+    Check(ThermalService.IsValidGpuTempC(55), "55C is valid GPU temp");
+    Check(!ThermalService.IsValidGpuTempC(0), "0C rejected for GPU driver sensors");
+    Check(!ThermalService.IsValidTempC(double.NaN), "NaN rejected");
+    Check(!ThermalService.IsValidTempC(double.PositiveInfinity), "Infinity rejected");
+    Check(!ThermalService.IsValidTempC(200), "200C rejected");
+    Check(!ThermalService.IsValidTempC(-50), "-50C rejected");
+
+    float? kelvin = ThermalService.NormalizeThermalZoneTemp(318.15);
+    Check(kelvin.HasValue && MathF.Abs(kelvin.Value - 45f) < 0.1f, $"Kelvin 318.15 -> 45C, got {kelvin}");
+    float? celsius = ThermalService.NormalizeThermalZoneTemp(52);
+    Check(celsius.HasValue && MathF.Abs(celsius.Value - 52f) < 0.1f, $"Celsius 52 -> 52C, got {celsius}");
+    Check(ThermalService.NormalizeThermalZoneTemp(0) == null, "Zero thermal zone rejected");
+
+    (float lo1, float hi1) = ThermalService.ComputeChartBounds(54, 58);
+    Check(lo1 <= 54 && hi1 >= 58 && hi1 - lo1 >= 25, $"Bounds wrap 54..58 nicely: {lo1}..{hi1}");
+    (float lo2, float hi2) = ThermalService.ComputeChartBounds(40, 92);
+    Check(lo2 <= 40 && hi2 >= 92 && hi2 <= 115, $"Bounds expand for peak 92: {lo2}..{hi2}");
+
+    Check(IrisApp.ShortenBoardName("Micro-Star International Co., Ltd.", "MAG B550 TOMAHAWK (MS-7C91)") == "MAG B550 TOMAHAWK (MS-7C91)",
+        "ShortenBoardName trims verbose MSI prefix");
+    Check(IrisApp.ShortenBoardName("ASUSTeK COMPUTER INC.", "PRIME B650-PLUS") == "ASUS PRIME B650-PLUS",
+        "ShortenBoardName shortens ASUS manufacturer");
+    Check(IrisApp.ShortenBoardName("Vendor", "") == "Vendor", "ShortenBoardName falls back to manufacturer");
+
+    // Intel IGCL ABI struct sizes & telemetry decoding
+    var igclSizes = ThermalService.GetIgclStructSizes();
+    Check(igclSizes.InitArgs == 36, $"CtlInitArgs size expected 36, got {igclSizes.InitArgs}");
+    Check(igclSizes.AdapterProps == 320, $"CtlDeviceAdapterProperties size expected 320, got {igclSizes.AdapterProps}");
+    Check(igclSizes.TempProps == 24, $"CtlTempProperties size expected 24, got {igclSizes.TempProps}");
+    Check(igclSizes.TelemetryItem == 24, $"CtlOcTelemetryItem size expected 24, got {igclSizes.TelemetryItem}");
+    Check(igclSizes.PsuInfo == 56, $"CtlPsuInfo size expected 56, got {igclSizes.PsuInfo}");
+    Check(igclSizes.PowerTelemetry == 1024, $"CtlPowerTelemetry size expected 1024, got {igclSizes.PowerTelemetry}");
+
+    ulong doubleBits = (ulong)BitConverter.DoubleToInt64Bits(63.5);
+    Check(ThermalService.ReadIgclTelemetryValue(9, doubleBits) is 63.5, "IGCL double decode");
+    Check(ThermalService.ReadIgclTelemetryValue(5, 42) is 42.0, "IGCL uint32 decode");
+    Check(ThermalService.ReadIgclTelemetryValue(0x4800FFFF, 0) == null, "IGCL unknown data type returns null");
+
+    float? watts = ThermalService.ComputeEnergyPowerWatts(100.0, 10.0, 190.0, 12.0);
+    Check(watts.HasValue && MathF.Abs(watts.Value - 45f) < 0.01f, $"Energy delta -> 45W, got {watts}");
+    Check(ThermalService.ComputeEnergyPowerWatts(100.0, 10.0, 90.0, 12.0) == null, "Negative energy delta rejected");
+    Check(ThermalService.ComputeEnergyPowerWatts(100.0, 10.0, 101.0, 10.01) == null, "Too-short time delta rejected");
+});
+
+if (OperatingSystem.IsWindows())
+{
+    RunTest("ThermalService.Read live smoke & dispose", () =>
+    {
+        using var thermal = new ThermalService();
+        var sw = Stopwatch.StartNew();
+        IReadOnlyList<ThermalReading> readings = thermal.Read();
+        sw.Stop();
+        Check(sw.ElapsedMilliseconds < 2000, $"ThermalService.Read too slow: {sw.ElapsedMilliseconds} ms");
+        foreach (ThermalReading r in readings)
+        {
+            Check(ThermalService.IsValidTempC(r.TempC), $"Invalid temp from {r.Id}: {r.TempC}");
+            Console.WriteLine($"  Thermal [{r.Source}] {r.Name}: {r.TempC:0.0}C (match={r.MatchVendorId:X4}:{r.MatchDeviceId:X4}, pwr={r.PowerWatts:0.0}W, fan={r.FanPercent:0}%, util={r.UtilPercent:0}%, sec={r.SecondaryLabel}:{r.SecondaryTempC})");
+        }
+
+        if (readings.Count == 0)
+        {
+            Console.WriteLine("  ThermalService.Read(): no OS sensors available on this host.");
+        }
+    });
+}
+
 totalWatch.Stop();
 Console.WriteLine($"\nResults: {passed} passed, {failed} failed ({totalWatch.ElapsedMilliseconds} ms)");
 if (failed > 0)

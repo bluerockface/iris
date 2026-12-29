@@ -740,6 +740,7 @@ public sealed partial class IrisApp : App
         _scanCts?.Cancel();
         _benchCts?.Cancel();
         _lockCts?.Cancel();
+        _thermal.Dispose();
         _sampler.Dispose();
         SaveCurrentSettings();
     }
