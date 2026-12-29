@@ -479,7 +479,7 @@ RunTest("Round-trip, clamping, sanitization, and culture independence", () =>
         Check(loaded.X == -1920 && loaded.Y == -100, "Multi-monitor negative coordinates preserved");
         Check(loaded.Maximized && !loaded.IsDark, "Bool flags round-trip");
         Check(loaded.AccentIndex == IrisTheme.AccentSwatches.Length - 1, "AccentIndex clamped");
-        Check(loaded.ActiveTab == 3, "ActiveTab clamped");
+        Check(loaded.ActiveTab == 4, "ActiveTab clamped");
         Check(loaded.SortColumn == 0 && !loaded.SortDescending, "Sort clamped and round-tripped");
         Check(loaded.RefreshIntervalIndex == 3, "RefreshIntervalIndex clamped");
         Check(loaded.TreeView && loaded.TableSparklines == false, "Tree and sparklines preserved");
@@ -645,6 +645,324 @@ await RunTestAsync("ScanDirectoryAsync totals, depth, hidden, cancel, missing, b
         root.Delete(recursive: true);
     }
 });
+
+// ---------------------------------------------------------------------------
+// 9. HardwareService parsers, formatters & live smoke test
+// ---------------------------------------------------------------------------
+Section("HardwareService");
+RunTest("CPU signature & brand helpers", () =>
+{
+    // Intel Core family 6, model 0xB7 (183), stepping 1 -> EAX = 0x000B0671
+    var intel = HardwareService.DecodeCpuSignature(0x000B0671);
+    Check(intel.Family == 6 && intel.Model == 0xB7 && intel.Stepping == 1, $"Intel F/M/S mismatch: {intel}");
+
+    // AMD Zen 4 family 0x19 (base 0xF + ext 0xA), model 0x61 (base 1 + ext 6<<4), stepping 2 -> EAX = 0x00A60F12
+    var amd = HardwareService.DecodeCpuSignature(0x00A60F12);
+    Check(amd.Family == 0x19 && amd.Model == 0x61 && amd.Stepping == 2, $"AMD Zen 4 F/M/S mismatch: {amd}");
+
+    // Basic family 5 (no extended model/family merge) -> EAX = 0x00000543
+    var p5 = HardwareService.DecodeCpuSignature(0x00000543);
+    Check(p5.Family == 5 && p5.Model == 4 && p5.Stepping == 3, $"Basic family 5 F/M/S mismatch: {p5}");
+
+    Check(HardwareService.NormalizeCpuBrand("  Intel(R)   Core(TM)\t i9-14900K\0junk") == "Intel(R) Core(TM) i9-14900K",
+        "NormalizeCpuBrand collapses whitespace and stops at NUL");
+    Check(HardwareService.NormalizeCpuBrand("   ") == "", "Blank CPU brand normalized to empty");
+
+    Check(HardwareService.ResolvePciVendor(0x10DE) == "NVIDIA", "NVIDIA vendor");
+    Check(HardwareService.ResolvePciVendor(0x1002) == "AMD", "AMD vendor");
+    Check(HardwareService.ResolvePciVendor(0x8086) == "Intel", "Intel vendor");
+    Check(HardwareService.ResolvePciVendor(0x1414) == "Microsoft", "Microsoft vendor");
+    Check(HardwareService.ResolvePciVendor(0x5143) == "Qualcomm", "Qualcomm PCI vendor");
+    Check(HardwareService.ResolvePciVendor(0x4D4F4351) == "Qualcomm", "Qualcomm ACPI QCOM vendor");
+    Check(HardwareService.ResolvePciVendor(0x80EE) == "VirtualBox", "VirtualBox vendor");
+    Check(HardwareService.ResolvePciVendor(0x1A03) == "ASPEED", "ASPEED server vendor");
+    Check(HardwareService.ResolvePciVendor(0x102B) == "Matrox", "Matrox vendor");
+    Check(HardwareService.ResolvePciVendor(0x15AD) == "VMware", "VMware vendor");
+    Check(HardwareService.ResolvePciVendor(0x1234) == "QEMU", "QEMU vendor");
+    Check(HardwareService.ResolvePciVendor(0xABCD) == "0xABCD", "Unknown PCI vendor hex");
+
+    Check(HardwareService.FormatCacheSize(32 * 1024) == "32 KB", "32 KB cache");
+    Check(HardwareService.FormatCacheSize(1536 * 1024) == "1.5 MB", "1.5 MB cache");
+    Check(HardwareService.FormatCacheSize(32 * 1024 * 1024) == "32 MB", "32 MB cache");
+    Check(HardwareService.FormatRamSize(0) == "—", "Zero RAM formats to dash");
+    Check(HardwareService.FormatRamSize(32UL * 1024 * 1024 * 1024) == "32 GB", "32 GB RAM");
+    Check(HardwareService.FormatUptime(90061) == "1d 1h 1m", "Uptime days/hours/minutes");
+    Check(HardwareService.FormatUptime(3725) == "1h 2m", "Uptime hours/minutes");
+    Check(HardwareService.FormatUptime(125) == "2m 5s", "Uptime minutes/seconds");
+    Check(HardwareService.FormatUptime(ulong.MaxValue).EndsWith("m", StringComparison.Ordinal), "Extreme uptime clamped without OverflowException");
+
+    CultureInfo prevCulture = CultureInfo.CurrentCulture;
+    try
+    {
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+        Check(HardwareService.FormatCacheSize(1536 * 1024) == "1.5 MB", "Invariant cache size under de-DE");
+        Check(HardwareService.FormatRamSize(15_600UL * 1024 * 1024) == "15.2 GB", "Invariant RAM size under de-DE");
+        Check(HardwareService.FormatFrequency(2976) == "2.98 GHz (2976 MHz)", "Invariant frequency under de-DE");
+    }
+    finally
+    {
+        CultureInfo.CurrentCulture = prevCulture;
+    }
+
+    Check(HardwareService.CleanSmbiosString("???") == "", "Punctuation-only OEM string stripped");
+    Check(HardwareService.CleanSmbiosString("Not Present") == "", "Not Present stripped");
+    Check(HardwareService.CleanSmbiosString("Empty") == "", "Empty stripped");
+    Check(HardwareService.CleanSmbiosString("ThinkPad X1") == "ThinkPad X1", "Real model preserved");
+    Check(HardwareService.DecodeMemoryType(0x0F) == "SDRAM", "Legacy SDRAM decoded");
+    Check(HardwareService.DecodeMemoryType(0x10) == "RDRAM", "Legacy RDRAM decoded");
+    Check(HardwareService.DecodeMemoryType(0x19) == "FB-DIMM DDR2", "Legacy FB-DIMM DDR2 decoded");
+});
+
+RunTest("Legacy SMBIOS 2.x quirks and bogus sentinel handling", () =>
+{
+    static void AppendLegacyStruct(List<byte> buf, byte type, byte[] formatted, params string[] strings)
+    {
+        byte[] full = new byte[formatted.Length];
+        Array.Copy(formatted, full, formatted.Length);
+        full[0] = type;
+        full[1] = (byte)full.Length;
+        buf.AddRange(full);
+        if (strings.Length == 0) { buf.Add(0); buf.Add(0); return; }
+        foreach (string s in strings) { buf.AddRange(System.Text.Encoding.ASCII.GetBytes(s)); buf.Add(0); }
+        buf.Add(0);
+    }
+
+    var table = new List<byte>();
+
+    // Old SMBIOS 2.1 BIOS (short struct, missing Release Date at 0x08)
+    var t0 = new byte[0x06];
+    t0[0x04] = 1;
+    t0[0x05] = 2;
+    AppendLegacyStruct(table, 0, t0, "Award BIOS", "v4.51PG");
+
+    // Quirky Type 4 with Status=0x00, bogus speed 0xFFFF, and CoreCount=0xFF without SMBIOS 3.0 extended fields
+    var t4 = new byte[0x26];
+    t4[0x04] = 1;
+    t4[0x10] = 2;
+    t4[0x14] = 0xFF; t4[0x15] = 0xFF; // bogus max speed
+    t4[0x16] = 0x20; t4[0x17] = 0x03; // 800 MHz current speed
+    t4[0x18] = 0x00; // VM/old BIOS forgot populated bit
+    t4[0x23] = 0xFF; // sentinel without extended field -> must become 0, NOT 255
+    t4[0x25] = 0xFF;
+    AppendLegacyStruct(table, 4, t4, "Socket 370", "Legacy CPU");
+
+    // Type 16 with bogus slot count 0xFFFF
+    var t16 = new byte[0x0F];
+    t16[0x05] = 0x03;
+    t16[0x0D] = 0xFF; t16[0x0E] = 0xFF;
+    AppendLegacyStruct(table, 16, t16);
+
+    // Type 17: short 0x15 struct with KB-unit bit 15 set (512 KB) and SDRAM
+    var t17Kb = new byte[0x15];
+    t17Kb[0x0C] = 0x00; t17Kb[0x0D] = 0x82; // 0x8200 -> 512 KB
+    t17Kb[0x0E] = 0x09; // DIMM
+    t17Kb[0x10] = 1;
+    t17Kb[0x12] = 0x0F; // SDRAM
+    AppendLegacyStruct(table, 17, t17Kb, "A0");
+
+    // Type 17: unknown size 0xFFFF -> skipped
+    var t17Unk = new byte[0x15];
+    t17Unk[0x0C] = 0xFF; t17Unk[0x0D] = 0xFF;
+    AppendLegacyStruct(table, 17, t17Unk);
+
+    // Type 17: extended sentinel 0x7FFF in short struct (< 0x20) -> skipped safely
+    var t17BadExt = new byte[0x15];
+    t17BadExt[0x0C] = 0xFF; t17BadExt[0x0D] = 0x7F;
+    AppendLegacyStruct(table, 17, t17BadExt);
+
+    var raw = new byte[8 + table.Count];
+    raw[1] = 2; raw[2] = 1;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(raw.AsSpan(4, 4), (uint)table.Count);
+    table.CopyTo(raw, 8);
+
+    var parsed = HardwareService.ParseSmbios(raw);
+    Check(parsed.Bios.Vendor == "Award BIOS" && parsed.Bios.Version == "v4.51PG" && parsed.Bios.ReleaseDate == "",
+        "Short SMBIOS 2.1 Type 0 handled cleanly");
+    Check(parsed.Processor.Version == "Legacy CPU" && parsed.Processor.Socket == "Socket 370",
+        "Fallback CPU promoted when old BIOS/VM forgets populated bit");
+    Check(parsed.Processor.MaxSpeedMhz == 0 && parsed.Processor.CurrentSpeedMhz == 800,
+        "Bogus 0xFFFF speed filtered while valid speed preserved");
+    Check(parsed.Processor.CoreCount == 0 && parsed.Processor.ThreadCount == 0,
+        "CoreCount/ThreadCount 0xFF without extended fields becomes 0 (not 255)");
+    Check(parsed.TotalMemorySlots == 0, "Bogus 0xFFFF slot count ignored");
+    Check(parsed.MemoryModules.Count == 1 && parsed.MemoryModules[0].CapacityBytes == 512UL * 1024 && parsed.MemoryModules[0].MemoryType == "SDRAM",
+        "KB-unit legacy SDRAM DIMM parsed while 0xFFFF and truncated 0x7FFF skipped");
+});
+
+RunTest("SMBIOS parsing, extended fields, privacy & bounds hardening", () =>
+{
+    static void AppendStruct(List<byte> buf, byte type, byte[] formatted, params string[] strings)
+    {
+        byte[] full = new byte[formatted.Length];
+        Array.Copy(formatted, full, formatted.Length);
+        full[0] = type;
+        full[1] = (byte)full.Length;
+        buf.AddRange(full);
+        if (strings.Length == 0)
+        {
+            buf.Add(0);
+            buf.Add(0);
+            return;
+        }
+
+        foreach (string s in strings)
+        {
+            buf.AddRange(System.Text.Encoding.ASCII.GetBytes(s));
+            buf.Add(0);
+        }
+
+        buf.Add(0);
+    }
+
+    var table = new List<byte>();
+
+    // Type 0: BIOS
+    var t0 = new byte[0x12];
+    t0[0x04] = 1; // Vendor
+    t0[0x05] = 2; // Version
+    t0[0x08] = 3; // Release Date
+    AppendStruct(table, 0, t0, "American Megatrends", "F12", "04/15/2026");
+
+    // Type 1: System (with OEM placeholder SKU and fake serial/UUID that must never leak)
+    var t1 = new byte[0x1B];
+    t1[0x04] = 1;
+    t1[0x05] = 2;
+    t1[0x07] = 3; // serial (ignored)
+    t1[0x19] = 4; // SKU placeholder
+    t1[0x1A] = 5; // Family
+    AppendStruct(table, 1, t1, "Contoso", "Workstation X", "TOP-SECRET-SERIAL", "To Be Filled By O.E.M.", "Pro");
+
+    // Type 2: Baseboard
+    var t2 = new byte[0x08];
+    t2[0x04] = 1;
+    t2[0x05] = 2;
+    t2[0x06] = 3;
+    t2[0x07] = 4; // serial (ignored)
+    AppendStruct(table, 2, t2, "ASUS", "ROG Z790", "Rev 1.xx", "BOARD-SECRET-SERIAL");
+
+    // Type 4: Unpopulated CPU socket (must be skipped)
+    var t4Empty = new byte[0x26];
+    t4Empty[0x04] = 1;
+    t4Empty[0x18] = 0x00; // bit 6 == 0
+    AppendStruct(table, 4, t4Empty, "EMPTY-SOCKET");
+
+    // Type 4: Populated CPU with extended core/thread counts
+    var t4 = new byte[0x30];
+    t4[0x04] = 1;
+    t4[0x07] = 2;
+    t4[0x10] = 3;
+    t4[0x12] = 100; // ext clock
+    t4[0x14] = 0x74; t4[0x15] = 0x0E; // 3700 MHz max
+    t4[0x16] = 0x80; t4[0x17] = 0x0C; // 3200 MHz current
+    t4[0x18] = 0x41; // populated & enabled
+    t4[0x23] = 0xFF; // use extended
+    t4[0x25] = 0xFF; // use extended
+    t4[0x2A] = 16;   // 16 cores
+    t4[0x2E] = 32;   // 32 threads
+    AppendStruct(table, 4, t4, "AM5", "AMD", "Ryzen 9 Test");
+
+    // Type 16: Physical memory array (Use=3, 4 slots, 128 GB extended max)
+    var t16 = new byte[0x17];
+    t16[0x05] = 0x03; // System memory
+    t16[0x07] = 0x00; t16[0x08] = 0x00; t16[0x09] = 0x00; t16[0x0A] = 0x80; // 0x80000000 -> extended
+    t16[0x0D] = 4; // 4 slots
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(t16.AsSpan(0x0F, 8), 128UL << 30);
+    AppendStruct(table, 16, t16);
+
+    // Type 17: Empty slot (must be skipped)
+    var t17Empty = new byte[0x22];
+    t17Empty[0x0C] = 0; t17Empty[0x0D] = 0;
+    AppendStruct(table, 17, t17Empty);
+
+    // Type 17: 32 GB DDR5 DIMM (extended size 0x7FFF -> 32768 MB)
+    var t17 = new byte[0x5C];
+    t17[0x0C] = 0xFF; t17[0x0D] = 0x7F; // 0x7FFF -> extended size at 0x1C
+    t17[0x0E] = 0x09; // DIMM
+    t17[0x10] = 1; // Slot
+    t17[0x11] = 2; // Bank
+    t17[0x12] = 0x22; // DDR5
+    t17[0x15] = 0xFF; t17[0x16] = 0xFF; // extended rated speed
+    t17[0x17] = 3; // Mfg
+    t17[0x18] = 4; // Serial (ignored)
+    t17[0x1A] = 5; // Part
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(t17.AsSpan(0x1C, 4), 32768);
+    t17[0x20] = 0xFF; t17[0x21] = 0xFF; // extended configured speed
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(t17.AsSpan(0x54, 4), 6000);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(t17.AsSpan(0x58, 4), 5600);
+    AppendStruct(table, 17, t17, "DIMM_A2", "BANK 0", "G.Skill", "DIMM-SECRET-SERIAL", "F5-6000J3038F32G");
+
+    // Type 127: End of table
+    AppendStruct(table, 127, new byte[4]);
+
+    var raw = new byte[8 + table.Count];
+    raw[1] = 3; // Major
+    raw[2] = 4; // Minor
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(raw.AsSpan(4, 4), (uint)table.Count);
+    table.CopyTo(raw, 8);
+
+    var parsed = HardwareService.ParseSmbios(raw);
+    Check(parsed.Bios.Vendor == "American Megatrends" && parsed.Bios.Version == "F12" && parsed.Bios.ReleaseDate == "04/15/2026",
+        "Type 0 BIOS parsed");
+    Check(parsed.System.Manufacturer == "Contoso" && parsed.System.Product == "Workstation X" && parsed.System.Sku == "" && parsed.System.Family == "Pro",
+        "Type 1 System parsed & OEM placeholder cleaned");
+    Check(parsed.Board.Manufacturer == "ASUS" && parsed.Board.Product == "ROG Z790" && parsed.Board.Version == "Rev 1.xx",
+        "Type 2 Baseboard parsed");
+    Check(parsed.Processor.Socket == "AM5" && parsed.Processor.CoreCount == 16 && parsed.Processor.ThreadCount == 32 &&
+          parsed.Processor.MaxSpeedMhz == 3700 && parsed.Processor.CurrentSpeedMhz == 3200,
+        "Type 4 Processor parsed (skipped unpopulated socket, read extended counts)");
+    Check(parsed.TotalMemorySlots == 4 && parsed.MaxMemoryCapacityBytes == (128UL << 30),
+        "Type 16 Memory Array parsed with extended max capacity");
+    Check(parsed.MemoryModules.Count == 1, $"Expected 1 populated DIMM, got {parsed.MemoryModules.Count}");
+    var dimm = parsed.MemoryModules[0];
+    Check(dimm.Slot == "DIMM_A2" && dimm.CapacityBytes == (32UL << 30) && dimm.MemoryType == "DDR5" &&
+          dimm.RatedSpeedMts == 6000 && dimm.ConfiguredSpeedMts == 5600 && dimm.FormFactor == "DIMM" &&
+          dimm.Manufacturer == "G.Skill" && dimm.PartNumber == "F5-6000J3038F32G",
+        "Type 17 DDR5 DIMM parsed with extended size & speeds");
+
+    // FormatSummary includes core sections and never includes skipped serial numbers.
+    var snap = new HardwareSnapshot(
+        new CpuHardwareInfo("Ryzen 9 Test", "AuthenticAMD", "X64", parsed.Processor.Socket, 25, 97, 2, 1, 16, 32, null, null, 3200, 3700, 3200, 100,
+            [new HardwareCacheEntry("L1 Data", 1, 2, 32768, 16, 524288, 64, 8)], ["AVX2", "AES"]),
+        new MemoryHardwareInfo(32UL << 30, 31UL << 30, parsed.MaxMemoryCapacityBytes, parsed.TotalMemorySlots, 1, parsed.MemoryModules),
+        [new GpuHardwareInfo("RTX Test", "NVIDIA", 0x10DE, 0x2684, 0, 0xA1, 24UL << 30, 0, 16UL << 30, false, "32.0.15.6000")],
+        new BoardHardwareInfo(parsed.Board.Manufacturer, parsed.Board.Product, parsed.Board.Version),
+        new BiosHardwareInfo(parsed.Bios.Vendor, parsed.Bios.Version, parsed.Bios.ReleaseDate, "UEFI"),
+        new SystemHardwareInfo(parsed.System.Manufacturer, parsed.System.Product, parsed.System.Family, parsed.System.Sku, "Windows 11", "HOST", "X64", 3600),
+        DateTimeOffset.Now,
+        true);
+    string summary = HardwareService.FormatSummary(snap);
+    Check(summary.Contains("Ryzen 9 Test") && summary.Contains("F5-6000J3038F32G") && summary.Contains("RTX Test"),
+        "FormatSummary includes key hardware details");
+    Check(!summary.Contains("SECRET-SERIAL"), "FormatSummary omits serial numbers");
+
+    // Malformed / truncated / empty SMBIOS inputs never throw.
+    Check(HardwareService.ParseSmbios([]).MemoryModules.Count == 0, "Empty SMBIOS buffer");
+    Check(HardwareService.ParseSmbios([0, 3, 2, 0, 99, 0, 0, 0, 17, 10]).MemoryModules.Count == 0, "Truncated SMBIOS struct");
+    Check(HardwareService.ParseSmbios([0, 3, 2, 0, 4, 0, 0, 0, 0, 1, 0, 0]).MemoryModules.Count == 0, "Invalid structLen < 4");
+    Check(HardwareService.ParseSmbios([0, 3, 2, 0, 6, 0, 0, 0, 0, 4, 0, 0, 65, 66]).Bios.Vendor == "", "Missing double-null terminator");
+    Check(HardwareService.GetSmbiosString(ReadOnlySpan<byte>.Empty, 1) == "", "Empty string section lookup");
+    Check(HardwareService.GetSmbiosString("A\0B\0"u8, 0) == "", "String index 0 returns empty");
+    Check(HardwareService.GetSmbiosString("A\0B\0"u8, 2) == "B", "String index 2");
+    Check(HardwareService.GetSmbiosString("\0B\0"u8, 1) == "" && HardwareService.GetSmbiosString("\0B\0"u8, 2) == "B", "Empty first SMBIOS string");
+    Check(HardwareService.GetSmbiosString("A\0B\0"u8, 9) == "", "Out-of-range string index");
+});
+
+if (OperatingSystem.IsWindows())
+{
+    RunTest("HardwareService.Read live smoke & perf", () =>
+    {
+        var sw = Stopwatch.StartNew();
+        HardwareSnapshot hw = HardwareService.Read();
+        sw.Stop();
+
+        Check(!string.IsNullOrWhiteSpace(hw.Cpu.Brand), $"CPU brand populated: '{hw.Cpu.Brand}'");
+        Check(hw.Cpu.PhysicalCores > 0 && hw.Cpu.LogicalProcessors > 0, "CPU core/thread counts > 0");
+        Check(hw.Memory.UsableBytes > 0 && hw.Memory.InstalledBytes > 0, "Memory bytes > 0");
+        Check(!string.IsNullOrWhiteSpace(hw.System.OsDescription), "OS description populated");
+        Check(sw.ElapsedMilliseconds < 2000, $"HardwareService.Read too slow: {sw.ElapsedMilliseconds} ms");
+        Console.WriteLine($"  HardwareService.Read(): '{hw.Cpu.Brand}' ({HardwareService.FormatCoreSummary(hw.Cpu)}), {HardwareService.FormatRamSize(hw.Memory.InstalledBytes)}, {hw.Gpus.Count} GPU(s) in {sw.Elapsed.TotalMilliseconds:0.00} ms");
+    });
+}
 
 totalWatch.Stop();
 Console.WriteLine($"\nResults: {passed} passed, {failed} failed ({totalWatch.ElapsedMilliseconds} ms)");

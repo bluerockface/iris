@@ -23,14 +23,37 @@ public sealed class GpuSampler : IDisposable
     public float? TotalPercent { get; private set; }
     public Dictionary<int, float> ByPid { get; } = new();
 
+    internal readonly record struct DxgiAdapterInfo(
+        string Description,
+        uint VendorId,
+        uint DeviceId,
+        uint SubSysId,
+        uint Revision,
+        ulong DedicatedVideoMemory,
+        ulong DedicatedSystemMemory,
+        ulong SharedSystemMemory,
+        long AdapterLuid,
+        uint Flags,
+        bool IsSoftware);
+
     /// <summary>
     /// Detects whether the primary D3D/DXGI adapter is a software rasterizer (e.g. Microsoft Basic Render Driver / WARP on Windows 365 Cloud PCs).
     /// </summary>
     public static bool IsSoftwareAdapter()
     {
-        if (!OperatingSystem.IsWindows())
+        List<DxgiAdapterInfo> adapters = EnumerateAdapters(maxAdapters: 1);
+        return adapters.Count > 0 && adapters[0].IsSoftware;
+    }
+
+    /// <summary>
+    /// Enumerates DXGI graphics adapters (AOT-safe COM vtable calls, no WMI/SetupAPI).
+    /// </summary>
+    internal static List<DxgiAdapterInfo> EnumerateAdapters(uint maxAdapters = 64)
+    {
+        var result = new List<DxgiAdapterInfo>();
+        if (!OperatingSystem.IsWindows() || maxAdapters == 0)
         {
-            return false;
+            return result;
         }
 
         try
@@ -38,7 +61,7 @@ public sealed class GpuSampler : IDisposable
             Guid iidFactory = new("770AAE78-F26F-4DBA-A829-253C83D1B387"); // IDXGIFactory1
             if (CreateDXGIFactory1(ref iidFactory, out nint factory) != 0 || factory == 0)
             {
-                return false;
+                return result;
             }
 
             try
@@ -48,29 +71,49 @@ public sealed class GpuSampler : IDisposable
                 {
                     nint* vtbl = *(nint**)factory;
                     var enumAdapters1 = (delegate* unmanaged[Stdcall]<nint, uint, out nint, int>)vtbl[12];
-                    if (enumAdapters1(factory, 0, out nint adapter) != 0 || adapter == 0)
+                    for (uint index = 0; index < maxAdapters; index++)
                     {
-                        return false;
-                    }
-
-                    try
-                    {
-                        // IDXGIAdapter1::GetDesc1 is vtable slot 10.
-                        nint* adapterVtbl = *(nint**)adapter;
-                        var getDesc1 = (delegate* unmanaged[Stdcall]<nint, out DxgiAdapterDesc1, int>)adapterVtbl[10];
-                        if (getDesc1(adapter, out DxgiAdapterDesc1 desc) == 0)
+                        if (enumAdapters1(factory, index, out nint adapter) != 0 || adapter == 0)
                         {
-                            const uint DxgiAdapterFlagSoftware = 2;
-                            // Microsoft Basic Render Driver: VendorId 0x1414, DeviceId 0x008C, or DXGI_ADAPTER_FLAG_SOFTWARE.
-                            return (desc.Flags & DxgiAdapterFlagSoftware) != 0 ||
-                                   (desc.VendorId == 0x1414 && desc.DeviceId == 0x008C);
+                            break;
                         }
-                    }
-                    finally
-                    {
-                        nint* adapterVtbl = *(nint**)adapter;
-                        var release = (delegate* unmanaged[Stdcall]<nint, uint>)adapterVtbl[2];
-                        _ = release(adapter);
+
+                        try
+                        {
+                            // IDXGIAdapter1::GetDesc1 is vtable slot 10.
+                            nint* adapterVtbl = *(nint**)adapter;
+                            var getDesc1 = (delegate* unmanaged[Stdcall]<nint, out DxgiAdapterDesc1, int>)adapterVtbl[10];
+                            if (getDesc1(adapter, out DxgiAdapterDesc1 desc) == 0)
+                            {
+                                const uint DxgiAdapterFlagSoftware = 2;
+                                // Microsoft Basic Render Driver: VendorId 0x1414, DeviceId 0x008C, or DXGI_ADAPTER_FLAG_SOFTWARE.
+                                bool isSoftware = (desc.Flags & DxgiAdapterFlagSoftware) != 0 ||
+                                                  (desc.VendorId == 0x1414 && desc.DeviceId == 0x008C);
+
+                                ReadOnlySpan<char> descSpan = MemoryMarshal.CreateReadOnlySpan(ref desc.Description[0], 128);
+                                int nullIdx = descSpan.IndexOf('\0');
+                                string name = (nullIdx >= 0 ? descSpan[..nullIdx] : descSpan).Trim().ToString();
+
+                                result.Add(new DxgiAdapterInfo(
+                                    name,
+                                    desc.VendorId,
+                                    desc.DeviceId,
+                                    desc.SubSysId,
+                                    desc.Revision,
+                                    desc.DedicatedVideoMemory,
+                                    desc.DedicatedSystemMemory,
+                                    desc.SharedSystemMemory,
+                                    desc.AdapterLuid,
+                                    desc.Flags,
+                                    isSoftware));
+                            }
+                        }
+                        finally
+                        {
+                            nint* adapterVtbl = *(nint**)adapter;
+                            var release = (delegate* unmanaged[Stdcall]<nint, uint>)adapterVtbl[2];
+                            _ = release(adapter);
+                        }
                     }
                 }
             }
@@ -86,10 +129,10 @@ public sealed class GpuSampler : IDisposable
         }
         catch
         {
-            // Fall back safely to hardware assumption if DXGI query fails.
+            // Fall back safely if DXGI enumeration fails.
         }
 
-        return false;
+        return result;
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]

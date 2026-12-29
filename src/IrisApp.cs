@@ -6,6 +6,7 @@ public sealed partial class IrisApp : App
     private const int TabNetwork = 1;
     private const int TabStorage = 2;
     private const int TabStartup = 3;
+    private const int TabHardware = 4;
 
     private static readonly SelectOption[] IntervalLabels = ["Manual", "1s", "2s", "5s"];
     private static readonly double[] IntervalSeconds = [0, 1.0, 2.0, 5.0];
@@ -31,6 +32,11 @@ public sealed partial class IrisApp : App
         .Path("M17.66 6.34a8 8 0 1 1-11.32 0M12 3v8")
         .Build()
         .WithStroke(2f, LineCap.Round, LineJoin.Round);
+
+    private static readonly VectorPath HardwareIcon = new PathBuilder()
+        .Path("M9 9h6v6H9zM5 5h14v14H5zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3")
+        .Build()
+        .WithStroke(1.9f, LineCap.Round, LineJoin.Round);
 
     private readonly SystemSampler _sampler = new();
     private readonly NetworkService _network = new();
@@ -67,7 +73,7 @@ public sealed partial class IrisApp : App
         _showTableSparklines = settings.TableSparklines ?? !_isSoftwareGpu;
         _accentIndex = Math.Clamp(settings.AccentIndex, 0, IrisTheme.AccentSwatches.Length - 1);
         _table = CreateProcessTable(_showTableSparklines, Math.Clamp(settings.SortColumn, 0, 6), settings.SortDescending);
-        _activeTab = Math.Clamp(settings.ActiveTab, 0, 3);
+        _activeTab = Math.Clamp(settings.ActiveTab, 0, TabHardware);
         _treeView = settings.TreeView;
         _groupSelect.Selected = Math.Clamp(settings.GroupByIndex, 0, GroupOptions.Length - 1);
         _filterText = settings.ProcessFilter;
@@ -93,6 +99,7 @@ public sealed partial class IrisApp : App
             new("Go to Network", SelectTabCommand(TabNetwork), "Navigate", new KeyChord(Keys.D2, KeyModifiers.Ctrl), Keywords: "tcp udp sockets"),
             new("Go to Storage", SelectTabCommand(TabStorage), "Navigate", new KeyChord(Keys.D3, KeyModifiers.Ctrl), Keywords: "disk treemap benchmark"),
             new("Go to Startup", SelectTabCommand(TabStartup), "Navigate", new KeyChord(Keys.D4, KeyModifiers.Ctrl), Keywords: "boot apps registry"),
+            new("Go to Hardware", SelectTabCommand(TabHardware), "Navigate", new KeyChord(Keys.D5, KeyModifiers.Ctrl), Keywords: "cpu gpu ram motherboard bios cpuz specs"),
             new("Refresh Current View", RefreshActiveCommand, "Actions", new KeyChord(Keys.R, KeyModifiers.Ctrl), Keywords: "reload poll"),
             new("Toggle Light / Dark Theme", ToggleDarkModeCommand, "Theme", Keywords: "appearance mode"),
             new("Accent: Rose", SetAccentCommand(0), "Theme"),
@@ -142,6 +149,10 @@ public sealed partial class IrisApp : App
             {
                 Focus("startup-table", 0);
             }
+        }
+        else if (_activeTab == TabHardware)
+        {
+            BeginRefreshHardware();
         }
     }
 
@@ -208,6 +219,7 @@ public sealed partial class IrisApp : App
         Shortcut(Keys.D2, KeyModifiers.Ctrl, SelectTabCommand(TabNetwork));
         Shortcut(Keys.D3, KeyModifiers.Ctrl, SelectTabCommand(TabStorage));
         Shortcut(Keys.D4, KeyModifiers.Ctrl, SelectTabCommand(TabStartup));
+        Shortcut(Keys.D5, KeyModifiers.Ctrl, SelectTabCommand(TabHardware));
         Shortcut(Keys.R, KeyModifiers.Ctrl, RefreshActiveCommand);
         Shortcut(Keys.T, KeyModifiers.Ctrl, CtrlToggleTreeCommand);
         Shortcut(Keys.L, KeyModifiers.Ctrl, CtrlToggleLockCommand);
@@ -240,6 +252,9 @@ public sealed partial class IrisApp : App
                         break;
                     case TabStartup:
                         RenderStartupView(palette);
+                        break;
+                    case TabHardware:
+                        RenderHardwareView(palette);
                         break;
                 }
             }
@@ -302,6 +317,7 @@ public sealed partial class IrisApp : App
                 NavButton("Network", NetworkIcon, TabNetwork);
                 NavButton("Storage", StorageIcon, TabStorage);
                 NavButton("Startup", StartupIcon, TabStartup);
+                NavButton("Hardware", HardwareIcon, TabHardware);
             }
 
             // Accent swatch popover
@@ -428,7 +444,7 @@ public sealed partial class IrisApp : App
             using (Column().Gap(4).MaxHeight(460).ScrollY())
             {
                 ShortcutRow("Ctrl+K / Ctrl+Shift+P", "Command palette");
-                ShortcutRow("Ctrl+1 – 4", "Switch views (Processes, Network, Storage, Startup)");
+                ShortcutRow("Ctrl+1 – 5", "Switch views (Processes, Network, Storage, Startup, Hardware)");
                 ShortcutRow("Ctrl+F", "Focus search/filter box");
                 ShortcutRow("Ctrl+R", "Refresh current view");
                 ShortcutRow("↓ / Enter (in search)", "Jump into table rows");
@@ -605,6 +621,13 @@ public sealed partial class IrisApp : App
                 BeginRefreshDrives();
             }
         }
+        else if (tab == TabHardware)
+        {
+            if (!_hardwareLoaded && !_hardwareLoading)
+            {
+                BeginRefreshHardware();
+            }
+        }
     }
 
     [Command]
@@ -624,6 +647,9 @@ public sealed partial class IrisApp : App
             case TabStartup:
                 _startup.Refresh();
                 ApplyStartupFilter();
+                break;
+            case TabHardware:
+                BeginRefreshHardware();
                 break;
         }
     }

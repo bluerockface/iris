@@ -23,6 +23,7 @@
 - **Network** (`Ctrl+2`) — live Rx/Tx graphs, TCP/UDP (IPv4 & IPv6) connections, per-process summary (`Ctrl+M`), optional reverse DNS (`Ctrl+D`), and CSV export.
 - **Storage** (`Ctrl+3`) — drive usage cards, parallel directory scanner with interactive treemap, and a nine-phase disk benchmark (`Ctrl+B`).
 - **Startup** (`Ctrl+4`) — Windows Run keys & Startup folder entries with Enable/Disable toggles.
+- **Hardware** (`Ctrl+5`) — CPU-Z-style system specs: CPUID/ARM64 info, P/E-core topology, caches, ISA flags, SMBIOS motherboard/BIOS/DIMM details, and DXGI graphics adapters with plain-text copy export. Serial numbers and SMBIOS UUIDs are omitted for privacy.
 - **Themes & keyboard-first** — dark/light mode, 4 accent colors, command palette (`Ctrl+K`), search (`Ctrl+F`), and shortcut sheet (`F1`).
 
 ## More views
@@ -33,7 +34,8 @@
     <td width="50%"><strong>Storage Analyzer</strong><br /><img src="docs/screenshots/storage.png" alt="Iris Storage treemap view" /></td>
   </tr>
   <tr>
-    <td colspan="2"><strong>Light Theme</strong><br /><img src="docs/screenshots/processes-light.png" alt="Iris Processes view (light theme)" /></td>
+    <td width="50%"><strong>Hardware</strong><br /><img src="docs/screenshots/hardware.png" alt="Iris Hardware view" /></td>
+    <td width="50%"><strong>Light Theme</strong><br /><img src="docs/screenshots/processes-light.png" alt="Iris Processes view (light theme)" /></td>
   </tr>
 </table>
 

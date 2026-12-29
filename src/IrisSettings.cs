@@ -92,7 +92,7 @@ public sealed class IrisSettings
                 }
                 else if (key.Equals("tab", StringComparison.OrdinalIgnoreCase) && int.TryParse(val, NumberStyles.Integer, CultureInfo.InvariantCulture, out int tab))
                 {
-                    settings.ActiveTab = Math.Clamp(tab, 0, 3);
+                    settings.ActiveTab = Math.Clamp(tab, 0, 4);
                 }
                 else if (key.Equals("sortCol", StringComparison.OrdinalIgnoreCase) && int.TryParse(val, NumberStyles.Integer, CultureInfo.InvariantCulture, out int sortCol))
                 {
@@ -183,7 +183,7 @@ public sealed class IrisSettings
             sb.Append(CultureInfo.InvariantCulture, $"maximized={Maximized}\n");
             sb.Append(CultureInfo.InvariantCulture, $"accent={Math.Clamp(AccentIndex, 0, IrisTheme.AccentSwatches.Length - 1)}\n");
             sb.Append(CultureInfo.InvariantCulture, $"dark={IsDark}\n");
-            sb.Append(CultureInfo.InvariantCulture, $"tab={Math.Clamp(ActiveTab, 0, 3)}\n");
+            sb.Append(CultureInfo.InvariantCulture, $"tab={Math.Clamp(ActiveTab, 0, 4)}\n");
             sb.Append(CultureInfo.InvariantCulture, $"sortCol={Math.Clamp(SortColumn, 0, 6)}\n");
             sb.Append(CultureInfo.InvariantCulture, $"sortDesc={SortDescending}\n");
             sb.Append(CultureInfo.InvariantCulture, $"interval={Math.Clamp(RefreshIntervalIndex, 0, 3)}\n");
