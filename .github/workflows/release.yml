@@ -82,19 +82,19 @@ jobs:
           TITLE="Iris ${TAG#v}"
 
           cat > notes.md <<EOF
-          **Iris** — a fast, portable, GPU-accelerated system monitor and disk analyzer built with C#, .NET 11, and CushtyUI.
+          Iris is a fast, portable system monitor and disk analyzer built with C#, .NET 11, and CushtyUI.
 
           ### Highlights
-          - **Single ~8 MB native executable** (\`win-x64\` and \`win-arm64\`, NativeAOT) — no installer, no .NET runtime, no browser/WebView
-          - **<100 ms startup** (~71 ms measured on desktop with ~400 running processes)
-          - **Portable** — settings live in \`iris.ini\` right next to the executable (no registry or \`%APPDATA%\` writes)
-          - **Processes** (\`Ctrl+1\`) — single-syscall \`NtQuerySystemInformation\` telemetry, single-pass \`EnumWindows\` + \`IsHungAppWindow\`, live CPU/RAM/GPU/Disk I/O cards, inline sparklines, tree view, pinning, detail drawer, CSV export
-          - **Lock Finder** (\`Ctrl+L\`) — find processes locking a file or folder via OS handle scanning (\`NtQuerySystemInformation\` + \`FileProcessIdsUsingFileInformation\`) and Windows Restart Manager, catching deep files, open directories, watchers, and process working directories
-          - **Network** (\`Ctrl+2\`) — live Rx/Tx graphs, TCP/UDP (IPv4 & IPv6), per-process summary, optional reverse DNS, CSV export
-          - **Storage** (\`Ctrl+3\`) — drive usage cards, parallel directory scanner with cached interactive treemap, nine-phase disk benchmark
-          - **Startup** (\`Ctrl+4\`) — Windows Run keys & Startup folder entries with Enable/Disable toggles
-          - **Hardware** (\`Ctrl+5\`) — live temperature graphs (non-admin NVIDIA NVML, AMD ADL2, Intel IGCL, and Windows ACPI thermal zones with power, fan, and load readouts), redesigned CPU/Motherboard/Memory/Graphics layout, log-scaled cache bars, visual memory & DIMM breakdown, vendor-accented GPU cards, and plain-text copy export (serial numbers and SMBIOS UUIDs omitted for privacy)
-          - **Rose default accent**, dark/light themes, 4 accent colors, command palette (\`Ctrl+K\`), shortcut sheet (\`F1\`), crisp 24×24 stroked sidebar icons
+          - **Single portable exe.** Compiles with NativeAOT to ~8 MB for \`win-x64\` and \`win-arm64\` with no extra DLLs or runtime needed.
+          - **Fast startup.** Opens in under 100 ms (~71 ms with ~400 processes running).
+          - **Portable.** Settings live in \`iris.ini\` next to the exe (no registry or \`%APPDATA%\` writes).
+          - **Processes (\`Ctrl+1\`).** Live CPU, GPU, RAM, and disk graphs, sparklines, tree view, pinning, process details, and CSV export.
+          - **Lock Finder (\`Ctrl+L\`).** Shows what's holding a file or folder open, including nested files, directory watchers, and terminals sitting in that folder.
+          - **Network (\`Ctrl+2\`).** Live Rx/Tx throughput, TCP/UDP (IPv4 & IPv6), per-process totals, optional reverse DNS, and CSV export.
+          - **Storage (\`Ctrl+3\`).** Drive usage, fast folder scanner with a treemap, and a disk benchmark.
+          - **Startup (\`Ctrl+4\`).** Turn Windows Run keys and Startup folder items on or off.
+          - **Hardware (\`Ctrl+5\`).** Live temps, power, fan, and load graphs (NVIDIA, AMD, Intel, and ACPI, no admin required), plus CPU topology, caches, RAM/DIMMs, motherboard/BIOS, and GPU info. Exports as plain text with serial numbers and UUIDs left out.
+          - **Themes & shortcuts.** Light/dark mode, 4 accents, command palette (\`Ctrl+K\`), search (\`Ctrl+F\`), and shortcut sheet (\`F1\`).
 
           ### Checksums
           | File | Architecture | Size | SHA-256 |
