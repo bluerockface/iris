@@ -1037,6 +1037,96 @@ if (OperatingSystem.IsWindows())
     });
 }
 
+// ---------------------------------------------------------------------------
+// LockFinderService
+// ---------------------------------------------------------------------------
+Section("LockFinderService");
+RunTest("Path normalization & prefix matching", () =>
+{
+    Check(LockFinderService.NormalizePathForComparison(@"\\?\X:\projects\rookfall\") == @"X:\projects\rookfall", "Strip \\\\?\\ and trailing slash");
+    Check(LockFinderService.NormalizePathForComparison(@"\\?\UNC\server\share\dir\") == @"\\server\share\dir", "Normalize \\\\?\\UNC\\");
+    Check(LockFinderService.NormalizePathForComparison(@"C:\") == @"C:\", "Preserve drive root slash");
+    Check(LockFinderService.NormalizePathForComparison(@"X:/projects/rookfall/") == @"X:\projects\rookfall", "Normalize forward slashes");
+
+    Check(LockFinderService.PathMatchesTarget(@"\\?\X:\projects\rookfall", @"X:\projects\rookfall"), "Exact folder match");
+    Check(LockFinderService.PathMatchesTarget(@"X:\projects\rookfall\sub\file.txt", @"X:\projects\rookfall"), "Child file match");
+    Check(LockFinderService.PathMatchesTarget(@"X:\PROJECTS\ROOKFALL\sub", @"X:\projects\rookfall"), "Case-insensitive match");
+    Check(!LockFinderService.PathMatchesTarget(@"X:\projects\rookfall-roblox\file.txt", @"X:\projects\rookfall"), "Sibling prefix must not match");
+    Check(!LockFinderService.PathMatchesTarget(@"X:\projects\rookfall-archive", @"X:\projects\rookfall"), "Sibling folder must not match");
+    Check(LockFinderService.PathMatchesTarget(@"C:\temp\a.txt", @"C:\"), "Drive root matches child");
+});
+
+if (OperatingSystem.IsWindows())
+{
+    RunTest("Detects cross-process CWD directory lock and deep nested file lock", () =>
+    {
+        string tempRoot = Path.Combine(Path.GetTempPath(), $"iris-lock-test-{Guid.NewGuid():N}");
+        string targetDir = Path.Combine(tempRoot, "rookfall");
+        string siblingDir = Path.Combine(tempRoot, "rookfall-roblox");
+        string deepDir = Path.Combine(targetDir, "nested", "deep");
+        Directory.CreateDirectory(deepDir);
+        Directory.CreateDirectory(siblingDir);
+
+        string deepFile = Path.Combine(deepDir, "locked.bin");
+        string siblingFile = Path.Combine(siblingDir, "other.bin");
+        File.WriteAllText(deepFile, "test");
+        File.WriteAllText(siblingFile, "other");
+
+        Process? child = null;
+        try
+        {
+            child = Process.Start(new ProcessStartInfo
+            {
+                FileName = "cmd.exe",
+                Arguments = "/c pause >nul",
+                WorkingDirectory = targetDir,
+                UseShellExecute = false,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                CreateNoWindow = true,
+            });
+            Check(child != null, "Spawned child cmd.exe holding CWD handle");
+            Thread.Sleep(150);
+
+            LockLookupResult cwdResult = LockFinderService.FindLockersCore(
+                targetDir,
+                CancellationToken.None,
+                includeSelf: false,
+                includeRestartManager: false);
+
+            Check(cwdResult.HandlesInspected > 0, $"Expected handles inspected > 0, got {cwdResult.HandlesInspected}");
+            Check(cwdResult.Owners.Any(o => o.Pid == child!.Id),
+                $"Expected child PID {child!.Id} holding CWD on {targetDir}, found: {string.Join(", ", cwdResult.Owners.Select(o => $"{o.AppName}({o.Pid})"))}");
+
+            using var heldFile = new FileStream(deepFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            using var siblingHandle = new FileStream(siblingFile, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+            LockLookupResult fileResult = LockFinderService.FindLockersCore(
+                targetDir,
+                CancellationToken.None,
+                includeSelf: true,
+                includeRestartManager: false);
+
+            LockOwnerInfo? selfOwner = fileResult.Owners.FirstOrDefault(o => o.Pid == Environment.ProcessId);
+            Check(selfOwner != null, "Expected self PID to be detected holding nested file");
+            Check(selfOwner != null && selfOwner.LockedFiles.Any(f => f.EndsWith("locked.bin", StringComparison.OrdinalIgnoreCase)),
+                "Expected nested locked.bin attributed to self PID");
+            Check(selfOwner == null || !selfOwner.LockedFiles.Any(f => f.EndsWith("other.bin", StringComparison.OrdinalIgnoreCase)),
+                "Sibling rookfall-roblox file must not be attributed");
+        }
+        finally
+        {
+            if (child != null)
+            {
+                try { child.Kill(entireProcessTree: true); child.WaitForExit(2000); } catch { }
+                child.Dispose();
+            }
+
+            try { Directory.Delete(tempRoot, recursive: true); } catch { }
+        }
+    });
+}
+
 totalWatch.Stop();
 Console.WriteLine($"\nResults: {passed} passed, {failed} failed ({totalWatch.ElapsedMilliseconds} ms)");
 if (failed > 0)

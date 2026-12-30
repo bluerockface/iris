@@ -89,7 +89,7 @@ jobs:
           - **<100 ms startup** (~71 ms measured on desktop with ~400 running processes)
           - **Portable** — settings live in \`iris.ini\` right next to the executable (no registry or \`%APPDATA%\` writes)
           - **Processes** (\`Ctrl+1\`) — single-syscall \`NtQuerySystemInformation\` telemetry, single-pass \`EnumWindows\` + \`IsHungAppWindow\`, live CPU/RAM/GPU/Disk I/O cards, inline sparklines, tree view, pinning, detail drawer, CSV export
-          - **Lock Finder** (\`Ctrl+L\`) — find processes locking a file or folder via Windows Restart Manager
+          - **Lock Finder** (\`Ctrl+L\`) — find processes locking a file or folder via OS handle scanning (\`NtQuerySystemInformation\` + \`FileProcessIdsUsingFileInformation\`) and Windows Restart Manager, catching deep files, open directories, watchers, and process working directories
           - **Network** (\`Ctrl+2\`) — live Rx/Tx graphs, TCP/UDP (IPv4 & IPv6), per-process summary, optional reverse DNS, CSV export
           - **Storage** (\`Ctrl+3\`) — drive usage cards, parallel directory scanner with cached interactive treemap, nine-phase disk benchmark
           - **Startup** (\`Ctrl+4\`) — Windows Run keys & Startup folder entries with Enable/Disable toggles

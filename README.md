@@ -23,7 +23,7 @@
 - **One tiny portable binary** — NativeAOT compiles Iris to a single self-contained `~8 MB` Windows executable (`win-x64`, zero extra DLLs or runtime required). Settings live in `iris.ini` right next to `Iris.exe` — delete the folder and nothing is left behind.
 - **Fast & lightweight** — **<100 ms startup** (~71 ms measured on desktop with ~400 running processes), single-syscall `NtQuerySystemInformation` process sampling, single-pass `EnumWindows` + `IsHungAppWindow`, and deferred PDH GPU counters.
 - **Processes** (`Ctrl+1`) — live CPU, GPU, RAM, and Disk I/O cards, inline sparklines, tree view (`Ctrl+T`), pinning (`Ctrl+P`), detail drawer, and CSV export.
-- **Lock Finder** (`Ctrl+L`) — find out which process is locking a file or folder (via Windows Restart Manager), see the exact locked files per process, and jump to or end them immediately.
+- **Lock Finder** (`Ctrl+L`) — find processes locking a file or folder using OS handle scanning (`NtQuerySystemInformation` + `FileProcessIdsUsingFileInformation`) and Windows Restart Manager, catching deep files, open directories, watchers, and process working directories with no 512-file limit.
 - **Network** (`Ctrl+2`) — live Rx/Tx graphs, TCP/UDP (IPv4 & IPv6) connections, per-process summary (`Ctrl+M`), optional reverse DNS (`Ctrl+D`), and CSV export.
 - **Storage** (`Ctrl+3`) — drive usage cards, parallel directory scanner with interactive treemap, and a nine-phase disk benchmark (`Ctrl+B`).
 - **Startup** (`Ctrl+4`) — Windows Run keys & Startup folder entries with Enable/Disable toggles.

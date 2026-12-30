@@ -1698,28 +1698,43 @@ public sealed partial class IrisApp
         var cts = new CancellationTokenSource();
         _lockCts = cts;
         _lockScanning = true;
-        _lockStatus = "Checking Restart Manager locks…";
+        _lockStatus = "Scanning open handles and Restart Manager locks…";
 
         try
         {
-            var (owners, scanned, truncated) = await LockFinderService.FindLockersAsync(path, cts.Token);
+            LockLookupResult result = await LockFinderService.FindLockersAsync(path, cts.Token);
             if (!ReferenceEquals(_lockCts, cts))
             {
                 return;
             }
 
+            List<LockOwnerInfo> owners = result.Owners;
             _lockOwnersByPid.Clear();
             foreach (LockOwnerInfo owner in owners)
             {
                 _lockOwnersByPid[owner.Pid] = owner;
             }
 
+            string skippedNote = result.AccessDeniedProcesses > 0
+                ? $" ({result.AccessDeniedProcesses} protected/elevated skipped — run as Admin for full scan)"
+                : "";
+
             if (owners.Count == 0)
             {
                 _lockingPids = null;
-                _lockStatus = truncated
-                    ? $"No locks found in first {scanned} files (folder truncated)."
-                    : $"No active locks found ({scanned} file(s) checked).";
+                if (result.Truncated)
+                {
+                    _lockStatus = $"No locks found in first {result.Scanned} files (folder truncated).{skippedNote}";
+                }
+                else if (result.HandlesInspected > 0)
+                {
+                    _lockStatus = $"No active locks found ({result.HandlesInspected:N0} handles checked).{skippedNote}";
+                }
+                else
+                {
+                    _lockStatus = $"No active locks found ({result.Scanned} file(s) checked).{skippedNote}";
+                }
+
                 _toasts.Show("No locking processes found", NoticeKind.Info);
             }
             else
@@ -1727,8 +1742,8 @@ public sealed partial class IrisApp
                 _lockingPids = new HashSet<int>(owners.Select(static o => o.Pid));
                 string summary = string.Join(", ", owners.Take(3).Select(static o => $"{o.AppName} ({o.Pid})"));
                 _lockStatus = owners.Count > 3
-                    ? $"Locked by {owners.Count} processes: {summary}…"
-                    : $"Locked by: {summary}";
+                    ? $"Locked by {owners.Count} processes: {summary}…{skippedNote}"
+                    : $"Locked by: {summary}{skippedNote}";
                 _toasts.Show($"Found {owners.Count} locking process(es)", NoticeKind.Warning);
             }
 
