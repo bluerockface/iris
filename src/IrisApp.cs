@@ -237,7 +237,7 @@ public sealed partial class IrisApp : App
         {
             RenderSidebar(palette);
 
-            using (Column(id: "view-host").Grow().FillHeight().MinWidth(0))
+            using (Column(id: "view-host").Grow().FillHeight().MinWidth(0).Fill(Window.IsBlurred ? Colors.Background : ColorF.Transparent))
             {
                 switch (_activeTab)
                 {
@@ -282,7 +282,7 @@ public sealed partial class IrisApp : App
             .PadX(6)
             .Gap(8)
             .ItemsCenter()
-            .Fill(palette.Sidebar)
+            .Fill(Window.IsBlurred ? ColorF.Transparent : palette.Sidebar)
             .BorderEnd(1, Colors.Border)
             .ScrollY())
         {
@@ -790,14 +790,6 @@ public sealed partial class IrisApp : App
         else if (_showNewProcess)
         {
             _showNewProcess = false;
-        }
-        else if (_confirmRestartExplorer)
-        {
-            _confirmRestartExplorer = false;
-        }
-        else if (_confirmKill)
-        {
-            CancelKill();
         }
         else if (_showLockFinder)
         {

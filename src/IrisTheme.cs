@@ -61,6 +61,7 @@ public static class IrisTheme
             FieldBorder = ColorF.FromRgb(0xA8C2E4) with { A = 0.22f },
             Stripe = ColorF.FromRgb(0x94ADCE) with { A = 0.04f },
             Hover = ColorF.FromRgb(0x94ADCE) with { A = 0.10f },
+            DesktopTint = 0.72f,
             AppColors = IrisColors.Dark,
         }).WithAccent(accent);
     }
@@ -80,6 +81,7 @@ public static class IrisTheme
             Background = ColorF.FromRgb(0xF8FAFC),
             Surface = ColorF.FromRgb(0xFFFFFF),
             RaisedSurface = ColorF.FromRgb(0xF1F5F9),
+            DesktopTint = 0.78f,
             AppColors = IrisColors.Light,
         }).WithAccent(accent);
     }

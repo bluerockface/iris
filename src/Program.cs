@@ -17,6 +17,7 @@ var window = new WindowOptions
     MinWidth = IrisSettings.MinWidth,
     MinHeight = IrisSettings.MinHeight,
     State = settings.Maximized ? WindowState.Maximized : WindowState.Normal,
+    DesktopBlur = true,
 };
 
 long beforeFonts = StartupMetrics.ElapsedMs();

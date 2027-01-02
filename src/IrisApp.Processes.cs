@@ -78,11 +78,6 @@ public sealed partial class IrisApp
     private static readonly SelectOption[] GroupOptions = ["Flat", "By Status"];
 
     private int _selectedPid = -1;
-    private bool _confirmKill;
-    private int _confirmKillPid = -1;
-    private string _confirmKillName = "";
-    private bool _killTree;
-    private bool _confirmRestartExplorer;
     private bool _showNewProcess;
     private bool _treeView;
     private bool _showLockFinder;
@@ -127,45 +122,6 @@ public sealed partial class IrisApp
 
     private void RenderProcessDialogs()
     {
-        if (_confirmKill)
-        {
-            if (_confirmKillPid > 0)
-            {
-                if (_killTree)
-                {
-                    Confirm(
-                        "Kill process tree?",
-                        Format($"Terminate {_confirmKillName} (PID {_confirmKillPid}) and all child processes?"),
-                        "Kill Tree",
-                        ConfirmKillCommand,
-                        CancelKillCommand);
-                }
-                else
-                {
-                    Confirm(
-                        "Kill process?",
-                        Format($"Terminate {_confirmKillName} (PID {_confirmKillPid})?"),
-                        "Kill",
-                        ConfirmKillCommand,
-                        CancelKillCommand);
-                }
-            }
-            else
-            {
-                _confirmKill = false;
-            }
-        }
-
-        if (_confirmRestartExplorer)
-        {
-            Confirm(
-                "Restart Windows Explorer?",
-                "This closes and relaunches explorer.exe. The taskbar and open Explorer windows will briefly disappear.",
-                "Restart",
-                ConfirmRestartExplorerCommand,
-                CancelRestartExplorerCommand);
-        }
-
         if (_showNewProcess)
         {
             using (Dialog().OnDismiss(CloseNewProcessCommand).DismissOnScrim().Width(420))
@@ -1780,49 +1736,37 @@ public sealed partial class IrisApp
     private void CloseDrawer() => _selectedPid = -1;
 
     [Command]
-    private void RequestKill()
+    private async void RequestKill()
     {
         ProcessRow? target = FindSelectedProcess();
         if (target != null)
         {
-            _confirmKillPid = target.Pid;
-            _confirmKillName = target.Name;
-            _killTree = false;
-            _confirmKill = true;
+            await ConfirmAndKillAsync(target, tree: false);
         }
     }
 
     [Command]
-    private void RequestKillTree()
+    private async void RequestKillTree()
     {
         ProcessRow? target = FindSelectedProcess();
         if (target != null)
         {
-            _confirmKillPid = target.Pid;
-            _confirmKillName = target.Name;
-            _killTree = true;
-            _confirmKill = true;
+            await ConfirmAndKillAsync(target, tree: true);
         }
     }
 
-    [Command]
-    private void CancelKill()
+    private async Task ConfirmAndKillAsync(ProcessRow target, bool tree)
     {
-        _confirmKill = false;
-        _confirmKillPid = -1;
-        _confirmKillName = "";
-    }
+        int pid = target.Pid;
+        string name = target.Name;
+        string title = tree ? "Kill process tree?" : "Kill process?";
+        string message = tree
+            ? $"Terminate {name} (PID {pid}) and all child processes?"
+            : $"Terminate {name} (PID {pid})?";
+        string buttonLabel = tree ? "Kill Tree" : "Kill";
+        bool confirmed = await Ask(title, message, buttonLabel, ButtonKind.Destructive);
 
-    [Command]
-    private void ConfirmKill()
-    {
-        int pid = _confirmKillPid;
-        string name = _confirmKillName;
-        bool tree = _killTree;
-        _confirmKill = false;
-        _confirmKillPid = -1;
-        _confirmKillName = "";
-        if (pid <= 0)
+        if (!confirmed || pid <= 0)
         {
             return;
         }
@@ -1873,15 +1817,19 @@ public sealed partial class IrisApp
     }
 
     [Command]
-    private void RestartExplorer() => _confirmRestartExplorer = true;
-
-    [Command]
-    private void CancelRestartExplorer() => _confirmRestartExplorer = false;
-
-    [Command]
-    private void ConfirmRestartExplorer()
+    private async void RestartExplorer()
     {
-        _confirmRestartExplorer = false;
+        bool confirmed = await Ask(
+            "Restart Windows Explorer?",
+            "This closes and relaunches explorer.exe. The taskbar and open Explorer windows will briefly disappear.",
+            "Restart",
+            ButtonKind.Primary);
+
+        if (!confirmed)
+        {
+            return;
+        }
+
         if (SystemSampler.TryRestartExplorer(out string? error))
         {
             _toasts.Show("Restarted Windows Explorer", NoticeKind.Success);
